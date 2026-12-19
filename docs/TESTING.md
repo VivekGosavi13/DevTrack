@@ -21,16 +21,16 @@ cd frontend && npm run test:watch
 
 ## Results from this build
 
-Run on 18 December 2026 against the delivered source.
+Run on 19 December 2026 against the delivered source, after the session-invalidation fix.
 
 | Suite | Tests | Passed | Failed | Not executed |
 | --- | --- | --- | --- | --- |
-| `backend/tests/auth.test.js` | 10 | 10 | 0 | 0 |
+| `backend/tests/auth.test.js` | 12 | 12 | 0 | 0 |
 | `backend/tests/projects.test.js` | 10 | 10 | 0 | 0 |
 | `backend/tests/tasks.test.js` | 10 | 10 | 0 | 0 |
 | `backend/tests/dashboard.test.js` | 7 | 7 | 0 | 0 |
 | `backend/tests/security.test.js` | 18 | 18 | 0 | 0 |
-| **Backend total** | **55** | **55** | **0** | **0** |
+| **Backend total** | **57** | **57** | **0** | **0** |
 | `frontend/src/test/Login.test.jsx` | 5 | 5 | 0 | 0 |
 | `frontend/src/test/Register.test.jsx` | 4 | 4 | 0 | 0 |
 | `frontend/src/test/ProtectedRoute.test.jsx` | 4 | 4 | 0 | 0 |
@@ -38,7 +38,7 @@ Run on 18 December 2026 against the delivered source.
 | `frontend/src/test/TaskComponents.test.jsx` | 5 | 5 | 0 | 0 |
 | `frontend/src/test/format.test.js` | 4 | 4 | 0 | 0 |
 | **Frontend total** | **26** | **26** | **0** | **0** |
-| **Overall** | **81** | **81** | **0** | **0** |
+| **Overall** | **83** | **83** | **0** | **0** |
 
 Backend wall time ~16 s, frontend ~20 s on the build machine.
 

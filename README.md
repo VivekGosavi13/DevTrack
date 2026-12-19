@@ -2,305 +2,286 @@
 
 **Plan better. Build smarter. Ship faster.**
 
-DevTrack is a personal developer workspace: projects, tasks, a Kanban board, deadlines and progress analytics in one place. It is a full MERN application - MongoDB, Express, React and Node - with JWT authentication, server-side ownership checks and automated tests on both sides.
-
-![Overview](screenshots/01-overview.png)
+DevTrack is a personal developer workspace: one place to plan projects, break them into tasks, move work across a Kanban board and see how much you actually finished. It is a full MERN application with JWT authentication, server-side ownership checks and automated tests on both sides.
 
 ---
 
-## 1. What it is
+## What DevTrack is
 
-Developers juggle feature work, bug fixes, learning tasks and personal projects across notes, spreadsheets and half-finished issue trackers. DevTrack keeps that in one workspace and answers the questions that actually matter:
+Developers usually track their work in three or four places at once - a notes app for ideas, a spreadsheet for deadlines, a half-used issue tracker for one project and nothing at all for the rest. DevTrack pulls that into a single workspace built around the questions that matter day to day:
 
 - What am I working on right now?
 - What should I pick up next?
 - Which tasks are overdue?
-- How much have I completed recently?
-- Which projects are close to done?
+- How much did I get done this week?
+- Which projects are close to finished?
 
-Every number on the dashboard is computed from your own MongoDB records. Nothing is hardcoded and nothing is faked.
+Every number on the dashboard is computed from the user's own MongoDB records. Nothing is hardcoded, nothing is simulated, and a new account starts with an honest empty state instead of sample charts.
 
-## 2. Main features
+## Features
 
-| Area | What works |
+**Dashboard**
+- Ten live statistics: total, active and completed projects; total, pending, in-progress, in-review, completed and overdue tasks; deadlines in the next seven days.
+- Seven-day task completion chart built from real `completedAt` timestamps.
+- Per-project progress with task counts, upcoming deadlines, recent activity and quick actions.
+- A guided empty state for new accounts.
+
+**Projects**
+- Create, edit, delete, archive and restore.
+- Five statuses: Planning, Active, On Hold, Completed, Archived.
+- Colour, description, start date and target completion date.
+- Search, filter by status, sort by name, creation date, progress or due date.
+- A detail page with its own statistics, progress bar and task list.
+
+**Tasks**
+- Four statuses (To Do, In Progress, In Review, Done) and four priorities (Low, Medium, High, Urgent).
+- Due dates, tags, descriptions, per-task detail view.
+- Search across titles, descriptions and tags; filter by project, status and priority; overdue-only filter; sorting; pagination.
+- Changing a task to Done records a completion date; reopening it clears it.
+
+**Kanban board**
+- Four columns, drag and drop with `@dnd-kit`.
+- The status is saved to MongoDB on drop, with an optimistic update and rollback if the request fails.
+- Project and priority filters, and task creation from any column.
+
+**Activity and search**
+- Every project and task change is recorded with a description and timestamp, filterable by entity type.
+- Global search in the header across projects and tasks, with a keyboard shortcut (Ctrl/Cmd + K).
+
+**Account**
+- Register, sign in, sign out, edit name and email, change password.
+- Session survives a refresh through an HttpOnly cookie.
+
+## Tech stack
+
+| Layer | Technology |
 | --- | --- |
-| Authentication | Register, sign in, sign out, change password, session that survives refresh, protected routes, HttpOnly cookie |
-| Dashboard | 10 live statistics, 7-day completion chart, project progress, upcoming deadlines, recent activity, quick actions, empty state for new accounts |
-| Projects | Create, edit, delete, archive, restore, search, filter by status, sort by name/date/progress, detail page with task list |
-| Tasks | Create, edit, delete, status and priority changes, due dates, tags, search, combined filters, overdue filter, sorting, pagination |
-| Kanban | Four columns, drag and drop with @dnd-kit, optimistic update, rollback if the API call fails, per-column task creation, project and priority filters |
-| Activity | Every project and task change is recorded and shown newest first, filterable by entity type |
-| Settings | Edit name and email, change password, account details, sign out |
-| Search | Global search across projects and tasks from the header, plus backend filtering on every list |
+| Frontend | React 18, Vite, JavaScript (ES2020+), Tailwind CSS, React Router DOM, Axios, Lucide React, Recharts, React Hot Toast, @dnd-kit (core, sortable, utilities) |
+| Backend | Node.js, Express, Mongoose, JSON Web Tokens, bcryptjs, Zod, Helmet, CORS, express-rate-limit, cookie-parser, Morgan |
+| Database | MongoDB (Community Server or Atlas) with indexes on owner, project, status, priority and dueDate |
+| Testing | Jest + Supertest + mongodb-memory-server (backend), Vitest + React Testing Library (frontend) |
+| Tooling | Git, GitHub, VS Code, Code0 VS Code extension |
 
-## 3. Technology
+No alternative backend frameworks, databases or frontend frameworks are used.
 
-**Frontend** - React 18, Vite, JavaScript (ES2020+), Tailwind CSS, React Router DOM, Axios, Lucide React, Recharts, React Hot Toast, @dnd-kit (core, sortable, utilities).
+## Architecture
 
-**Backend** - Node.js, Express, Mongoose, JSON Web Tokens, bcryptjs, Zod, Helmet, CORS, express-rate-limit, cookie-parser, Morgan.
-
-**Database** - MongoDB Community Server or MongoDB Atlas, with indexes on owner, project, status, priority and dueDate.
-
-**Testing** - Jest and Supertest with mongodb-memory-server on the backend; Vitest and React Testing Library on the frontend.
-
-**Development** - Git, GitHub, VS Code, Code0 VS Code extension (see `docs/CODE0_USAGE.md`).
-
-No alternative frameworks or databases are used. The app is a genuine MERN project.
-
-## 4. Screenshots
-
-| Page | Screenshot |
-| --- | --- |
-| Overview | `screenshots/01-overview.png` |
-| My Projects | `screenshots/02-projects.png` |
-| My Tasks | `screenshots/03-tasks.png` |
-| Kanban Board | `screenshots/04-kanban.png` |
-| Activity | `screenshots/05-activity.png` |
-| Settings | `screenshots/06-settings.png` |
-| Project detail | `screenshots/07-project-detail.png` |
-
-All screenshots were captured from the running application with seeded demo data at 1440x900.
-
-## 5. Architecture overview
-
-```
-React (Vite, port 5173)
-   |  Axios, credentials: 'include'
-   v
-Express API (port 5000)  ->  routes -> controllers -> services -> Mongoose models -> MongoDB
-```
-
-- The Vite dev server proxies `/api` to `http://localhost:5000`, so the auth cookie is first-party in development.
-- Authentication uses a signed JWT stored in an HttpOnly cookie. `Authorization: Bearer <token>` also works for tools such as Postman.
-- Controllers stay thin; business logic lives in `backend/src/services`.
-- Every private query is scoped by `owner` (projects, tasks) or `user` (activity) inside the database query, not just in the UI.
-
-Full detail: `docs/ARCHITECTURE.md`.
-
-## 6. Database design
-
-| Collection | Key fields | Notes |
-| --- | --- | --- |
-| `users` | name, email (unique), password | bcrypt hash, `password` excluded from queries by default |
-| `projects` | name, description, color, status, startDate, dueDate, owner | status: Planning / Active / On Hold / Completed / Archived |
-| `tasks` | title, description, project, owner, status, priority, dueDate, tags, completedAt | status: To Do / In Progress / In Review / Done; priority: Low / Medium / High / Urgent |
-| `activities` | user, action, entityType, entityId, description, createdAt | append-only audit trail |
-
-Indexes: `{owner,status}`, `{owner,project}`, `{owner,priority}`, `{owner,dueDate}`, `{owner,createdAt}`, `{project,status}`, `{user,createdAt}` on activity, plus the unique index on `users.email`.
-
-**Deletion policy:** deleting a project deletes its tasks first, then the project. MongoDB transactions need a replica set and the default local install is a standalone server, so the cascade is two ordered operations rather than one atomic transaction. This is documented rather than hidden - see `docs/ARCHITECTURE.md`.
-
-## 7. Project structure
+### Folder structure
 
 ```
 DevTrack/
-├── frontend/                 React app (Vite)
-│   ├── public/
+├── frontend/                  React application (Vite dev server on port 5173)
+│   ├── public/                favicon
 │   ├── src/
-│   │   ├── components/       common, layout, dashboard, projects, tasks, kanban
-│   │   ├── context/          AuthContext, UIContext
-│   │   ├── hooks/            useDebounce, useClickOutside, useAsync
-│   │   ├── pages/            Overview, Projects, ProjectDetail, Tasks, Kanban, Activity, Settings, Login, Register, NotFound
-│   │   ├── routes/           AppRoutes, ProtectedRoute
-│   │   ├── services/         axios client + one module per resource
-│   │   ├── styles/           Tailwind entry
-│   │   ├── test/             Vitest setup and tests
-│   │   ├── utils/            constants, formatting
+│   │   ├── components/
+│   │   │   ├── common/        Button, Input, Select, Textarea, Modal, ConfirmDialog,
+│   │   │   │                  Badge, Skeleton, EmptyState, ErrorState, Pagination, PageHeading
+│   │   │   ├── layout/        Sidebar, Header, GlobalSearch, CreateMenu, UserMenu, AppLayout, AuthLayout
+│   │   │   ├── dashboard/     StatCard, CompletionChart, ProjectProgressList, UpcomingDeadlines, RecentActivity
+│   │   │   ├── projects/      ProjectCard, ProjectFormModal
+│   │   │   ├── tasks/         TaskList, TaskFormModal, TaskDetailModal
+│   │   │   └── kanban/        KanbanColumn, KanbanCard
+│   │   ├── context/           AuthContext (session), UIContext (global create modals, dataVersion)
+│   │   ├── hooks/             useDebounce, useClickOutside, useAsync
+│   │   ├── pages/             Dashboard, Projects, ProjectDetail, Tasks, Kanban, Activity,
+│   │   │                      Settings, Login, Register, NotFound
+│   │   ├── routes/            AppRoutes, ProtectedRoute, PublicOnlyRoute
+│   │   ├── services/          api.js (Axios instance) plus auth, project, task, dashboard, activity, search
+│   │   ├── styles/            Tailwind entry point
+│   │   ├── test/              Vitest setup and component tests
+│   │   ├── utils/             constants, formatters
 │   │   ├── App.jsx
 │   │   └── main.jsx
 │   ├── index.html
 │   ├── tailwind.config.js
+│   ├── postcss.config.js
 │   └── package.json
-├── backend/
+├── backend/                   Express API (port 5000)
 │   ├── src/
-│   │   ├── config/           env, database connection
-│   │   ├── controllers/      HTTP layer
-│   │   ├── middleware/       auth, validation, errors, rate limiting
-│   │   ├── models/           User, Project, Task, Activity
-│   │   ├── routes/           one router per resource
-│   │   ├── services/         business logic and queries
-│   │   ├── validators/       Zod schemas
-│   │   ├── utils/            ApiError, asyncHandler, token, pagination
-│   │   ├── scripts/          seed.js
-│   │   ├── app.js
-│   │   └── server.js
-│   ├── tests/                Jest + Supertest suites
+│   │   ├── config/            env loading and validation, MongoDB connection
+│   │   ├── controllers/       HTTP layer only
+│   │   ├── middleware/        requireAuth, validate (Zod), rate limiters, error handler, notFound
+│   │   ├── models/            User, Project, Task, Activity
+│   │   ├── routes/            auth, users, projects, tasks, dashboard, activity, search
+│   │   ├── services/          business logic and every database query
+│   │   ├── validators/        Zod schemas for bodies, queries and params
+│   │   ├── utils/             ApiError, asyncHandler, token helpers, pagination
+│   │   ├── scripts/           seed.js
+│   │   ├── app.js             express app: helmet, cors, cookies, JSON, routes, error handling
+│   │   └── server.js          env validation, database connection, listen, graceful shutdown
+│   ├── tests/                 Jest + Supertest suites and helpers
 │   ├── .env.example
 │   └── package.json
-├── docs/                     ARCHITECTURE, API_DOCUMENTATION, TESTING, CODE0_USAGE
-├── scripts/                  helper notes for the npm commands
-├── screenshots/              captured from the running app
-├── package.json              root scripts: install:all, dev, test, seed, build
+├── docs/                      ARCHITECTURE, API_DOCUMENTATION, TESTING, CODE0_USAGE
+├── screenshots/               captured from the running application
+├── scripts/                   notes on the npm commands
+├── package.json               root scripts: install:all, dev, test, seed, build, start
 ├── .gitignore
 ├── LICENSE
 └── README.md
 ```
 
-## 8. Installation (Windows CMD)
+### How the frontend talks to the backend
 
-Requirements: Node.js 18 or newer, npm, and MongoDB (local or Atlas).
-
-```bat
-:: 1. Extract the ZIP, then open the DevTrack folder
-cd DevTrack
-
-:: 2. Create your environment file
-copy backend\.env.example backend\.env
-:: then edit backend\.env and set MONGODB_URI and JWT_SECRET
-
-:: 3. Install all dependencies (root, backend, frontend)
-npm run install:all
-
-:: 4. Optional: add demo data (demo@devtrack.dev / DevTrack@123)
-npm run seed
-
-:: 5. Start the API and the web app together
-npm run dev
+```
+Browser (React, :5173)
+   │  Axios instance with withCredentials: true
+   ▼
+Vite dev server  ──/api proxy──►  Express API (:5000)
+                                      │ routes → middleware → controllers → services → Mongoose
+                                      ▼
+                                   MongoDB
 ```
 
-Open http://localhost:5173.
+- **One API client.** `frontend/src/services/api.js` creates a single Axios instance with `baseURL: '/api'` and `withCredentials: true`. A response interceptor normalises every failure into `{ message, fieldErrors, status }` and broadcasts a `devtrack:unauthorized` event on a 401, which `AuthContext` uses to drop the session.
+- **Proxying, not CORS, in development.** Vite proxies `/api` to `http://localhost:5000`, so the auth cookie is first-party and no CORS preflight is involved. In production the same client can point at a different origin with `VITE_API_URL`; the API already allows the `CLIENT_URL` origin with credentials.
+- **Resource modules.** Each resource has a small service module (`project.service.js`, `task.service.js`, and so on) that wraps the endpoints and returns `data` or `{ items, meta }`. Components never call Axios directly.
+- **Session flow.** On boot `AuthContext` calls `GET /api/auth/me`. The JWT lives in an HttpOnly cookie, so JavaScript never sees the token. `ProtectedRoute` renders the app shell only when a user is present and otherwise redirects to `/login` with the attempted path, and `PublicOnlyRoute` keeps signed-in users off the auth pages.
+- **Shared state.** React Context only - `AuthContext` for the session, `UIContext` for the global create-project/create-task modals and a `dataVersion` counter that pages watch to refetch after a mutation. No Redux or Zustand.
+- **Server-side filtering.** Search, filters, sorting and pagination are query parameters handled in MongoDB. The browser never downloads a full collection to filter it locally.
+- **Backend layering.** Routes declare endpoints and attach validation; controllers only translate HTTP in and out; services hold the business rules and every Mongoose query; models define schemas, enums, indexes and hooks. Every private query includes the owner id, so a resource that belongs to someone else returns 404 rather than leaking its existence.
+- **Response shape.** All responses use `{ success, message, data }`, with `meta` added for paginated lists. Errors use `{ success: false, message, errors: [{ field, message }] }`, which the frontend maps back onto form fields.
 
-Generate a strong JWT secret with:
+## Setup
 
-```bat
+Requirements: Node.js 18 or newer, npm, and MongoDB (local Community Server or an Atlas cluster).
+
+```bash
+git clone https://github.com/VivekGosavi13/DevTrack.git DevTrack
+cd DevTrack
+```
+
+### 1. Environment variables
+
+Copy the example file and fill it in:
+
+```bash
+# macOS / Linux
+cp backend/.env.example backend/.env
+
+# Windows CMD
+copy backend\.env.example backend\.env
+```
+
+| Key | Purpose |
+| --- | --- |
+| `PORT` | Port the Express API listens on (default `5000`). |
+| `NODE_ENV` | `development`, `production` or `test`. |
+| `MONGODB_URI` | MongoDB connection string, local or Atlas. |
+| `JWT_SECRET` | Secret used to sign session tokens, at least 32 characters. |
+| `JWT_EXPIRES_IN` | Token lifetime, for example `1d`. |
+| `CLIENT_URL` | Frontend origin allowed by CORS, for example `http://localhost:5173`. |
+| `COOKIE_NAME` | Name of the HttpOnly auth cookie. |
+
+Generate a strong secret:
+
+```bash
 node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"
 ```
 
-## 9. Environment configuration
-
-`backend/.env` (copy of `backend/.env.example`):
-
-```env
-PORT=5000
-NODE_ENV=development
-MONGODB_URI=mongodb://127.0.0.1:27017/devtrack
-JWT_SECRET=<48+ random characters>
-JWT_EXPIRES_IN=1d
-CLIENT_URL=http://localhost:5173
-COOKIE_NAME=devtrack_token
-```
+Local MongoDB: `mongodb://127.0.0.1:27017/devtrack` (the database and collections are created on first write).
+Atlas: `mongodb+srv://<user>:<password>@<cluster>.mongodb.net/devtrack?retryWrites=true&w=majority`.
 
 The API refuses to start if `MONGODB_URI` or `JWT_SECRET` is missing, still the example placeholder, or shorter than 32 characters.
 
-The frontend needs no `.env` file in development because Vite proxies `/api`. For a different API origin, create `frontend/.env` with `VITE_API_URL=http://localhost:5000/api`.
+### 2. Install dependencies
 
-## 10. Database setup
+```bash
+npm run install:all
+```
 
-**Local MongoDB Community Server**
+This installs the root, `backend/` and `frontend/` dependencies in one step.
 
-1. Install MongoDB Community Server and keep the default service running.
-2. Connection string: `mongodb://127.0.0.1:27017/devtrack`.
-3. The database and collections are created automatically on first write.
+### 3. Optional demo data
 
-**MongoDB Atlas**
+```bash
+npm run seed
+```
 
-1. Create a free cluster and a database user.
-2. Allow your IP under Network Access.
-3. Copy the connection string into `MONGODB_URI`, for example:
-   `mongodb+srv://<user>:<password>@<cluster>.mongodb.net/devtrack?retryWrites=true&w=majority`
-4. URL-encode special characters in the password.
+Creates a demo account (`demo@devtrack.dev` / `DevTrack@123`) with 3 projects, 14 tasks across all statuses and priorities, deadlines and 8 activity records. It is safe to re-run: it replaces only that account's data and refuses to run when `NODE_ENV=production`.
 
-## 11. Running the application
+### 4. Run it
 
-| Command (from the root) | What it does |
+```bash
+npm run dev
+```
+
+Starts the API and the web app together. Then open **http://localhost:5173**.
+
+## How to run it
+
+| Command | What it does |
 | --- | --- |
-| `npm run install:all` | Installs root, backend and frontend dependencies |
-| `npm run dev` | Starts the API (5000) and the Vite dev server (5173) together with concurrently |
-| `npm run seed` | Creates or refreshes the demo account and its data |
-| `npm run test` | Runs the backend suite, then the frontend suite |
-| `npm run build` | Builds the production frontend bundle |
-| `npm start` | Starts the API only (`node src/server.js` inside `backend/`) |
+| `npm run install:all` | Install root, backend and frontend dependencies. |
+| `npm run dev` | Start the API and the Vite dev server together with `concurrently`. |
+| `npm run seed` | Create or refresh the demo account and its data. |
+| `npm run test` | Run the backend suite, then the frontend suite. |
+| `npm run build` | Build the production frontend bundle into `frontend/dist`. |
+| `npm start` | Start the API only, without the dev server. |
 
-URLs: frontend `http://localhost:5173`, API `http://localhost:5000`, health check `http://localhost:5000/api/health`.
+| Service | URL |
+| --- | --- |
+| Frontend | http://localhost:5173 |
+| API | http://localhost:5000 |
+| API health check | http://localhost:5000/api/health |
+| MongoDB (local) | mongodb://127.0.0.1:27017/devtrack |
 
-## 12. Demo data
+Individual suites:
 
-`npm run seed` is optional and safe to re-run. It:
-
-- refuses to run when `NODE_ENV=production`;
-- touches only the dedicated `demo@devtrack.dev` account;
-- replaces that account's projects, tasks and activity, so it never duplicates records;
-- never overwrites other users' data.
-
-It creates 3 projects (Personal Portfolio Website, E-commerce Web Application, Weather Dashboard), 14 tasks across all statuses and priorities, deadlines in the past and near future, completed tasks spread over the last few days, and 8 activity records.
-
-Sign in with `demo@devtrack.dev` / `DevTrack@123`.
-
-## 13. Testing
-
-```bat
-npm run test              :: everything
-cd backend && npm test    :: API only
-cd frontend && npm test   :: UI only
+```bash
+cd backend && npm test     # Jest + Supertest, runs against an in-memory MongoDB
+cd frontend && npm test    # Vitest + React Testing Library
 ```
 
-Results from the delivered build: **55 backend tests and 26 frontend tests, 81 total, all passing**. Details, including what is not covered, are in `docs/TESTING.md`.
+The backend suite never touches your development database: it boots its own in-memory MongoDB and wipes it between tests. Set `TEST_MONGODB_URI` to use a real test server instead - the suite refuses any database whose name does not contain "test".
 
-The backend suite runs against an in-memory MongoDB (`mongodb-memory-server`), so it never touches your real database. Set `TEST_MONGODB_URI` to use a real test database instead; the suite refuses any database whose name does not contain "test".
+Common problems:
 
-## 14. API
+| Symptom | Fix |
+| --- | --- |
+| `MongooseServerSelectionError` | MongoDB is not running, or `MONGODB_URI` is wrong. Start the service or fix the connection string. |
+| Atlas authentication failed | Check the user, URL-encode special characters in the password, and allow your IP in Network Access. |
+| `EADDRINUSE` on 5000 or 5173 | Another process is using the port. Stop it or change `PORT`. |
+| API refuses to start | `JWT_SECRET` is missing, still the placeholder, or shorter than 32 characters. |
+| `Cannot reach the API` in the browser | The backend is not running, or the Vite proxy target is not `http://localhost:5000`. |
+| Signed in but every request is 401 | The cookie is blocked. In development use `http://localhost:5173` (not a different host), and check `CLIENT_URL`. |
 
-All endpoints are under `/api`. Every response uses the same envelope:
+## Screenshots
 
-```json
-{ "success": true, "message": "Task created successfully", "data": {} }
-{ "success": false, "message": "Validation failed", "errors": [{ "field": "title", "message": "Task title is required" }] }
-```
+Captured from the running application with the seeded demo data at 1440x900.
 
-Resources: `/auth`, `/users`, `/projects`, `/tasks`, `/dashboard`, `/activity`, `/search`. Full reference with request and response examples: `docs/API_DOCUMENTATION.md`.
+**Overview** - live statistics, seven-day completion chart, project progress, deadlines and activity.
 
-## 15. Security
+![Overview](screenshots/01-overview.png)
 
-- Passwords hashed with bcrypt (cost 12; cost 4 in tests for speed) and never returned by any endpoint.
-- JWT in an HttpOnly cookie (`SameSite=Lax` in development, `Secure` + `SameSite=None` in production), 1-day expiry, configurable.
-- Ownership is enforced in the database query for every project, task and activity read and write; a foreign id returns 404 rather than leaking existence.
-- Zod validation on every body, query and route parameter; unknown fields are stripped, so a client cannot mass-assign `owner`.
-- Helmet security headers, explicit CORS origin with credentials, rate limiting on `/api/auth` (20 requests / 15 min) and across the API.
-- Central error handler: no stack traces in production, safe messages, consistent status codes.
-- `.env` files and `node_modules` are excluded from the ZIP and from git.
+**My Projects** - project cards with status, progress and task counts.
 
-## 16. Development tools and Code0
+![My Projects](screenshots/02-projects.png)
 
-The project is structured for the Code0 VS Code extension (`frigga.code0`): service-based backend, small frontend modules, and a documented request lifecycle. `docs/CODE0_USAGE.md` contains five activity templates - codebase understanding, backend API review, database review, frontend review, and testing and debugging - with clearly marked fields for the observations you record after running each prompt. Those fields are intentionally empty: no Code0 session has been run for this build, and the file says so instead of inventing results.
+**My Tasks** - every task across projects with combined filters, sorting and pagination.
 
-## 17. Known limitations
+![My Tasks](screenshots/03-tasks.png)
 
-- The project cascade delete is two ordered operations, not a single transaction (standalone MongoDB has no transactions). Tasks are removed before the project.
-- No email verification, password reset or OAuth. Password change requires the current password.
-- No real-time updates between tabs or devices; refresh to see changes made elsewhere.
-- The Kanban board loads up to 100 tasks at a time (the API maximum per page). Larger boards need pagination or virtualisation.
-- Activity records are kept forever; there is no retention policy or cleanup job.
-- There is no rate limit specific to search, only the global API limiter.
-- The production frontend bundle is a single ~810 kB chunk (238 kB gzipped). Code splitting has not been set up.
-- Accessibility has been implemented carefully (labels, focus rings, keyboard drag support) but has not been audited with a screen reader.
-- Deployment is not included: no Dockerfile, CI pipeline or hosting configuration.
-- The frontend logs one expected `401` in the browser console when a signed-out visitor loads the app, because the session probe (`GET /api/auth/me`) correctly returns 401. It is not an error state.
+**Kanban Board** - four columns with drag and drop that persists to MongoDB.
 
-## 18. Future improvements
+![Kanban Board](screenshots/04-kanban.png)
 
-- Email verification and password reset.
-- Per-user notification preferences and reminders for overdue tasks.
-- Task comments, attachments and sub-tasks.
-- Board pagination or virtualisation for very large boards.
-- Code splitting and route-level lazy loading.
-- Replica-set deployment so the project delete can become a single transaction.
-- GitHub integration to link commits and pull requests to tasks.
+**Activity** - a record of every project and task change.
 
-## 19. Git and GitHub
+![Activity](screenshots/05-activity.png)
 
-```bat
-git init
-git add .
-git commit -m "feat: initial DevTrack MERN workspace"
-git branch -M main
-git remote add origin https://github.com/<your-username>/devtrack.git
-git push -u origin main
-```
+**Settings** - profile, password change and account details.
 
-Suggested follow-up commits: `feat(api): project and task services`, `feat(web): dashboard analytics`, `feat(web): kanban drag and drop`, `test: backend and frontend suites`, `docs: architecture and API reference`.
+![Settings](screenshots/06-settings.png)
 
-This repository has not been published anywhere; the commands above are for you to run.
+**Project detail** - one project with its own statistics and task list.
 
-## 20. License
+![Project detail](screenshots/07-project-detail.png)
 
-MIT - see `LICENSE`.
+## Code0
+
+The Code0 VS Code extension was used as part of the development and review workflow. The prompts, findings and verification for each activity are recorded in [docs/CODE0_USAGE.md](docs/CODE0_USAGE.md).
+
+## License
+
+MIT - see [LICENSE](LICENSE).
