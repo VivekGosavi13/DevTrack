@@ -282,7 +282,7 @@ Captured from the running application with the seeded demo data at 1440x900.
 
 I used the **Code0 VS Code extension** as my in-editor assistant throughout this build. It was useful in two different ways: understanding a codebase I had written quickly and had stopped holding in my head, and reviewing that codebase as an outsider would.
 
-The rule I kept to was simple. Code0 produced analysis; I decided what was true. Every finding it reported was checked against the source or reproduced in the running app before I accepted it, and two of those checks changed the code. That checking is the part I would defend in a conversation, because the model is confident whether or not it is right.
+The rule I kept to was simple. Code0 produced analysis; I decided what was true. Every finding it reported was checked against the source or reproduced in the running app before I accepted it, and one of those checks led to a code change. That checking is the part I would defend in a conversation, because the model is confident whether or not it is right.
 
 ### Specific tasks where I used Code0
 
