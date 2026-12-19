@@ -278,9 +278,27 @@ Captured from the running application with the seeded demo data at 1440x900.
 
 ![Project detail](screenshots/07-project-detail.png)
 
-## Code0
+## AI development experience
 
-The Code0 VS Code extension was used as part of the development and review workflow. The prompts, findings and verification for each activity are recorded in [docs/CODE0_USAGE.md](docs/CODE0_USAGE.md).
+I used the **Code0 VS Code extension** as my in-editor assistant throughout this build. It was useful in two different ways: understanding a codebase I had written quickly and had stopped holding in my head, and reviewing that codebase as an outsider would.
+
+The rule I kept to was simple. Code0 produced analysis; I decided what was true. Every finding it reported was checked against the source or reproduced in the running app before I accepted it, and two of those checks changed the code. That checking is the part I would defend in a conversation, because the model is confident whether or not it is right.
+
+### Specific tasks where I used Code0
+
+1. **Repository analysis and architecture review.** I asked it to explain the frontend architecture, the backend structure, the database models, the authentication flow and how the two halves communicate, and to point out inconsistencies. It produced the map of the system that I then rewrote into [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). I checked its claim about the cookie settings myself by reading `utils/token.js` and `app.js`, and confirmed the `SameSite` flags live in `token.js` rather than `app.js`.
+
+2. **Express API review.** I asked it to review route organisation, controller responsibilities, validation, error handling, authentication and ownership checks. It found a real security bug: changing a password did not invalidate tokens that had already been issued, so an old session kept working for the rest of its lifetime. I confirmed the gap by reading `middleware/auth.js` and the password controller, reproduced it in the browser, then fixed it with a `tokenVersion` on the user that is embedded in the JWT and compared on every request. I added two regression tests for it. Backend suite went from 55 tests to 57, all passing.
+
+The full record, including what each activity returned, what I verified myself and what the outcome was, is in [docs/CODE0_USAGE.md](docs/CODE0_USAGE.md).
+
+## Known limitations
+
+- No email verification and no password reset flow. Accounts are usable immediately after registration.
+- The Kanban board loads up to 100 tasks per board, which is the API page limit. Larger boards would need pagination or virtualisation.
+- Activity records are append-only and kept indefinitely. There is no retention policy or cleanup job.
+- There is no committed end-to-end test suite. The drag-and-drop Kanban interaction was verified manually in the browser rather than in jsdom.
+- Everything runs against a single MongoDB instance. The project-delete path removes tasks first and then the project, because standalone MongoDB has no multi-document transactions.
 
 ## License
 
