@@ -246,6 +246,12 @@ Common problems:
 | `Cannot reach the API` in the browser | The backend is not running, or the Vite proxy target is not `http://localhost:5000`. |
 | Signed in but every request is 401 | The cookie is blocked. In development use `http://localhost:5173` (not a different host), and check `CLIENT_URL`. |
 
+## Demo video
+
+[![Watch the DevTrack demo](https://img.youtube.com/vi/MzfEOXOOaiI/hqdefault.jpg)](https://youtu.be/MzfEOXOOaiI)
+
+Two minutes, from sign-in through to the Kanban board and the dashboard updating behind it.
+
 ## Screenshots
 
 Captured from the running application with the seeded demo data at 1440x900.
