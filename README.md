@@ -280,7 +280,7 @@ Captured from the running application with the seeded demo data at 1440x900.
 
 ## AI development experience
 
-I used the **Code0 VS Code extension** as my in-editor assistant throughout this build. It was useful in two different ways: understanding a codebase I had written quickly and had stopped holding in my head, and reviewing that codebase as an outsider would.
+I used the Code0 VS Code extension to review DevTrack's architecture, database models, frontend structure and test coverage, and to check my own fixes against the code. It was useful in two different ways: understanding a codebase I had written quickly and had stopped holding in my head, and reviewing that codebase as an outsider would.
 
 The rule I kept to was simple. Code0 produced analysis; I decided what was true. Every finding it reported was checked against the source or reproduced in the running app before I accepted it, and one of those checks led to a code change. That checking is the part I would defend in a conversation, because the model is confident whether or not it is right.
 
@@ -289,6 +289,12 @@ The rule I kept to was simple. Code0 produced analysis; I decided what was true.
 1. **Repository analysis and architecture review.** I asked it to explain the frontend architecture, the backend structure, the database models, the authentication flow and how the two halves communicate, and to point out inconsistencies. It produced the map of the system that I then rewrote into [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). I checked its claim about the cookie settings myself by reading `utils/token.js` and `app.js`, and confirmed the `SameSite` flags live in `token.js` rather than `app.js`.
 
 2. **Express API review.** I asked it to review route organisation, controller responsibilities, validation, error handling, authentication and ownership checks. It found a real security bug: changing a password did not invalidate tokens that had already been issued, so an old session kept working for the rest of its lifetime. I confirmed the gap by reading `middleware/auth.js` and the password controller, reproduced it in the browser, then fixed it with a `tokenVersion` on the user that is embedded in the JWT and compared on every request. I added two regression tests for it. Backend suite went from 55 tests to 57, all passing.
+
+3. **Database review.** I asked it to check relationships, schema validation, indexes and query efficiency across the Mongoose models. It led with the password-token issue again, which I had already fixed in the previous activity, and it described the Task model as "inferred from usage" instead of reading the file. I opened `models/Task.js` and counted the indexes myself: six compound indexes, all owner-scoped except the last, plus four from `index: true` on the fields, so ten in total. Project carries five the same way. Almost everything it recommended already existed, and its `$lookup` concern was already answered by the indexes behind `taskStatsStages()` and `listTasks()`. The two findings that did hold, a project delete that runs as two writes without a transaction and a user delete that leaves data behind, are in Known limitations.
+
+4. **Frontend review.** I asked it to check component reuse, the API service layer, auth state and error handling. Its headline suggestion was a code sample I could not use: it put `bcrypt.compare` and a read of `user.password` inside a React component, and `password` is `select: false` on the schema, so the browser can never receive it. The duplication it found was real and wider than it said: `TaskFormModal` and `ProjectFormModal` both contain the identical string "Use at least 2 characters", and the same email rule is inlined again in `Login.jsx` and `Settings.jsx`, so one rule lives in three places. Two of its claims were wrong in the other direction. Raw network text cannot reach the screen, because `services/api.js` rewrites it, and the real problem is the opposite: a failed request in global search and in the project filter renders as an empty result. Both are in Known limitations.
+
+5. **Testing and debugging.** I asked it for edge cases across auth, projects, tasks and kanban updates, with reproducible tests. It returned a twenty-one case matrix and an outline of a Cypress suite. This project tests with Jest and Supertest on the backend and Vitest with React Testing Library on the frontend, so there is no Cypress to run them in, and several cases assume rules the application does not have, such as blocking an archive while tasks are open or a Done to In Progress transition. The one case that mattered, invalidating old tokens on a password change, was already implemented and covered by the two tests from activity 2.
 
 The full record, including what each activity returned, what I verified myself and what the outcome was, is in [docs/CODE0_USAGE.md](docs/CODE0_USAGE.md).
 
@@ -299,6 +305,9 @@ The full record, including what each activity returned, what I verified myself a
 - Activity records are append-only and kept indefinitely. There is no retention policy or cleanup job.
 - There is no committed end-to-end test suite. The drag-and-drop Kanban interaction was verified manually in the browser rather than in jsdom.
 - Everything runs against a single MongoDB instance. The project-delete path removes tasks first and then the project, because standalone MongoDB has no multi-document transactions.
+- Deleting a user does not cascade to their projects and tasks. The app has no account-deletion path yet, so nothing has hit it, but the data would be orphaned.
+- The same validation rule lives in three places: the Zod validators on the server, the create and edit modals, and the login and settings pages. A single shared validator would remove the duplication.
+- A failed request in global search and in the project filter renders as an empty result rather than an error, so an unreachable API looks like an empty page. No test covers this.
 
 ## License
 

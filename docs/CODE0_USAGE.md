@@ -61,3 +61,88 @@ I fixed it. The user document now carries a `tokenVersion`, the JWT includes it 
 Two tests were added: one that registers, changes the password and asserts the old token gets a 401 while the new one still works, and one that signs a token with no version claim and asserts it is still accepted. The backend suite is now 57 tests, all passing.
 
 The other two findings were left alone. The duplicated owner field is deliberate, and the vague auth errors were not worth the churn before submission.
+
+---
+
+## Activity 3 — Database review
+
+**What I asked Code0**
+
+> Analyse the Mongoose models. Check relationships, schema validation, indexes and query efficiency. Look for data consistency and authorisation issues.
+
+**What it returned**
+
+A model-by-model review. It said the schemas are sound and that ownership is enforced in the service layer, then raised four things:
+
+- Password changes still do not invalidate issued tokens, and the fix is a token version counter.
+- Deleting a user leaves their projects and tasks behind, because nothing cascades.
+- The list aggregations join between collections, so an index on `tasks.project` is needed or they will scan.
+- Search runs a regex, which will not scale; a text index on the searchable fields would be better.
+
+It also described the Task model as "inferred from usage" rather than reading the file, and recommended indexes on `project`, `dueDate` and `priority`.
+
+**What I checked myself**
+
+The token finding was wrong by this point, and I could show it. `backend/src/models/User.js` declares `tokenVersion`, `backend/src/middleware/auth.js` compares the token's `tv` claim against the stored version and returns 401 when they differ, and `changePassword` in `auth.controller.js` increments it and re-signs only the current device. That work was done in Activity 2, before this review ran, so the review was describing a state of the code that no longer existed.
+
+The "inferred" Task model was the more useful catch. `backend/src/models/Task.js` declares six compound indexes, all owner-scoped except the last, and gets four more from `index: true` on the field definitions, so it carries ten in total. `Project.js` declares three compound indexes plus two from field level. The `tasks.project` index it recommended is one of the six, and `dueDate` and `priority` are covered as well. The `$lookup` concern was right in principle and already answered in practice: `taskStatsStages()` and `getProjectDetail()` in `project.service.js` join into `tasks`, and `listTasks()` joins into `projects`, each on an indexed field.
+
+I also confirmed what it said about User: there is no `schema.index()` call in that file at all, and the only index beyond `_id` is the unique one created by `email`.
+
+**Outcome**
+
+No code changed from this run. The finding it led with was already fixed, and its index recommendations were made against a model it had chosen not to open, so most of them already existed. The two items it got right are still open and are the ones I kept: deleting a project removes the tasks and then the project in two separate writes with no transaction, and deleting a user leaves their data behind. Both are written into the README as known limitations rather than left for a reviewer to find.
+
+---
+
+## Activity 4 — Frontend review
+
+**What I asked Code0**
+
+> Review the React frontend. Check component reuse, the API service layer, auth state and error handling. Find duplicated logic and usability problems.
+
+**What it returned**
+
+It read the services, the context providers, every page and the shared modals, then reported:
+
+- The same password-change finding again, this time with a code sample to paste into the frontend: read the user, compare the password, increment the version, rehash and save.
+- Duplicated validation: `TaskFormModal` and `ProjectFormModal` each carry their own `validate()` with the same checks.
+- Inconsistent error messages, with some screens showing technical text and others showing readable text.
+- Inconsistent empty states, some with an action and some without.
+- No loading state exposed from the auth context.
+
+**What I checked myself**
+
+The suggested fix cannot work, and that is the most useful thing this run produced. It puts `bcrypt.compare` and a read of `user.password` inside a React component. `password` is declared `select: false` on the schema, so the browser can never receive it, and password hashing does not belong in the client at all. The fix belongs on the server, and after Activity 2 it was already there.
+
+The duplication is real and wider than reported. `TaskFormModal.jsx` and `ProjectFormModal.jsx` both contain the identical string "Use at least 2 characters", and the same email rule is inlined again in `Login.jsx` and `Settings.jsx`. The server already owns all of those rules in `validators/`, so the same rule now lives in three places: Zod, the modal and the page.
+
+Two of its points were wrong in a way worth recording. Raw network text cannot reach the screen, because the interceptor in `services/api.js` rewrites it into a readable sentence. The genuine problem is the opposite of what it described: `GlobalSearch.jsx` catches a failed request and renders "No matches", and the `listProjectOptions` handlers in `Tasks.jsx` and `Kanban.jsx` catch a failure and set an empty list. A dead API looks exactly like an empty page, which is worse than an ugly error. Its loading claim was also wrong: `AuthContext` does expose `loading`, `ProtectedRoute` shows a spinner while the session is unknown, and `Dashboard`, `Activity` and `TaskList` show skeletons while their data is in flight. That split is deliberate.
+
+**Outcome**
+
+I did not paste its fix. What I took from the run is a refactor I now want, one shared validator used by both modals and both pages instead of four copies of the same rule, and a real bug I had not noticed, a failed request rendering as an empty list. Both are recorded as known limitations rather than quietly dropped.
+
+---
+
+## Activity 5 — Testing and debugging
+
+**What I asked Code0**
+
+> Review the main workflows and the tests. Find edge cases in auth, project management, task creation and kanban status updates. Suggest reproducible tests.
+
+**What it returned**
+
+A twenty-one case edge-case matrix covering login and session, project management, task creation and update, and kanban drag and drop, each with a reason it matters and steps to reproduce. It followed that with an outline of a Cypress suite, with sample specs for each area and a summary table of which tests to write first.
+
+**What I checked myself**
+
+The suite does not apply as written. This project tests with Jest and Supertest on the backend and Vitest with React Testing Library on the frontend. There is no Cypress anywhere in it, so the specs would have to be rewritten rather than run.
+
+Several cases assume rules this application does not have. There is no rule preventing a project from being archived while tasks are open, no blocked transition from Done back to In Progress, and no Overdue column on the board. Those cases describe a generic task application, not this one, which is what a review produces when it is not tied to the code it is reviewing.
+
+The case that does matter is the one it repeats from the other two runs, that a password change must invalidate old tokens. That is implemented, and it is covered by the tests added in Activity 2, which is why the backend suite went from 55 to 57.
+
+**Outcome**
+
+I used the matrix as a checklist rather than a plan and added none of its suggested tests, because for this codebase they either already exist or describe behaviour the application does not have. The gap it did expose is on the frontend rather than in the API: nothing tests that a failed request is shown as a failure rather than as an empty list. That is the next test I want to write.
