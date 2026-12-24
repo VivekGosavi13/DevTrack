@@ -1,5 +1,6 @@
 'use strict';
 
+const Task = require('../src/models/Task');
 const { signedInUser, createProject, createTask } = require('./helpers/client');
 
 describe('Dashboard', () => {
@@ -63,6 +64,47 @@ describe('Dashboard', () => {
     expect(chart.reduce((sum, day) => sum + day.completed, 0)).toBe(1);
     expect(chart[6].completed).toBe(1);
     expect(chart.every((day) => typeof day.label === 'string' && day.date)).toBe(true);
+  });
+
+  it('buckets a completion by the local calendar day, not the UTC day', async () => {
+    const { agent } = await signedInUser();
+    const project = (await createProject(agent, { name: 'Midnight project' })).body.data.project;
+    const task = (await createTask(agent, project.id, { title: 'Completed after midnight', status: 'Done' })).body.data.task;
+
+    // 00:30 local is still the previous day in UTC anywhere east of Greenwich,
+    // which is exactly where the UTC-bucketed chart used to lose the count.
+    const justAfterMidnight = new Date();
+    justAfterMidnight.setHours(0, 30, 0, 0);
+    await Task.findByIdAndUpdate(task.id, { completedAt: justAfterMidnight });
+
+    const res = await agent.get('/api/dashboard/chart');
+    const chart = res.body.data.chart;
+
+    expect(chart.reduce((sum, day) => sum + day.completed, 0)).toBe(1);
+    expect(chart[6].completed).toBe(1);
+  });
+
+  it('excludes archived projects and their tasks from every dashboard number', async () => {
+    const { agent } = await signedInUser();
+    const live = (await createProject(agent, { name: 'Live project', status: 'Active' })).body.data.project;
+    const archived = (await createProject(agent, { name: 'Archived project', status: 'Active' })).body.data.project;
+    const soon = new Date(Date.now() + 86400000).toISOString();
+
+    await createTask(agent, live.id, { title: 'Live task', status: 'To Do' });
+    await createTask(agent, archived.id, { title: 'Archived task', status: 'To Do', dueDate: soon });
+    await agent.patch(`/api/projects/${archived.id}/archive`);
+
+    const stats = (await agent.get('/api/dashboard/stats')).body.data.stats;
+    expect(stats.totalProjects).toBe(1);
+    expect(stats.totalTasks).toBe(1);
+    expect(stats.pendingTasks).toBe(1);
+    expect(stats.upcomingDeadlines).toBe(0);
+
+    const upcoming = (await agent.get('/api/dashboard/upcoming-tasks')).body.data.tasks;
+    expect(upcoming).toHaveLength(0);
+
+    const progress = (await agent.get('/api/dashboard/project-progress')).body.data.items;
+    expect(progress.map((item) => item.name)).toEqual(['Live project']);
   });
 
   it('returns project progress percentages', async () => {

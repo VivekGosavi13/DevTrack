@@ -21,16 +21,16 @@ cd frontend && npm run test:watch
 
 ## Results from this build
 
-Run on 19 December 2026 against the delivered source, after the session-invalidation fix.
+Run on 21 December 2026 against this source, after the session-invalidation, dashboard timezone and archive fixes.
 
 | Suite | Tests | Passed | Failed | Not executed |
 | --- | --- | --- | --- | --- |
 | `backend/tests/auth.test.js` | 12 | 12 | 0 | 0 |
-| `backend/tests/projects.test.js` | 10 | 10 | 0 | 0 |
+| `backend/tests/projects.test.js` | 11 | 11 | 0 | 0 |
 | `backend/tests/tasks.test.js` | 10 | 10 | 0 | 0 |
-| `backend/tests/dashboard.test.js` | 7 | 7 | 0 | 0 |
-| `backend/tests/security.test.js` | 18 | 18 | 0 | 0 |
-| **Backend total** | **57** | **57** | **0** | **0** |
+| `backend/tests/dashboard.test.js` | 9 | 9 | 0 | 0 |
+| `backend/tests/security.test.js` | 17 | 17 | 0 | 0 |
+| **Backend total** | **59** | **59** | **0** | **0** |
 | `frontend/src/test/Login.test.jsx` | 5 | 5 | 0 | 0 |
 | `frontend/src/test/Register.test.jsx` | 4 | 4 | 0 | 0 |
 | `frontend/src/test/ProtectedRoute.test.jsx` | 4 | 4 | 0 | 0 |
@@ -38,9 +38,9 @@ Run on 19 December 2026 against the delivered source, after the session-invalida
 | `frontend/src/test/TaskComponents.test.jsx` | 5 | 5 | 0 | 0 |
 | `frontend/src/test/format.test.js` | 4 | 4 | 0 | 0 |
 | **Frontend total** | **26** | **26** | **0** | **0** |
-| **Overall** | **83** | **83** | **0** | **0** |
+| **Overall** | **85** | **85** | **0** | **0** |
 
-Backend wall time ~16 s, frontend ~20 s on the build machine.
+Backend wall time ~9 s, frontend ~9 s in this run.
 
 ## What the backend suite covers
 
@@ -54,6 +54,8 @@ Backend wall time ~16 s, frontend ~20 s on the build machine.
 - Task create/list/filter/search/tag/overdue/sort/update/move between projects/status transitions/delete.
 - `completedAt` set when a task becomes Done and cleared when it is reopened.
 - Dashboard statistics, zero-filled chart, project progress percentages, upcoming task ordering, activity feed, global search.
+- Dashboard chart buckets completions by the local calendar day, asserted with a completion at 00:30 local, so the suite passes in any timezone.
+- Archived projects and their tasks are excluded from the statistics, the chart, upcoming tasks and project progress, so the numbers cannot disagree with each other.
 - Every protected route rejects unauthenticated access (9 parameterised cases).
 - Cross-user isolation for project and task read/update/delete and for planting a task in another user's project.
 - Mass-assignment protection (`owner` sent by a client is ignored), no password hashes in responses, malformed JSON, unknown route.

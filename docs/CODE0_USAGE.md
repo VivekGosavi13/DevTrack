@@ -1,6 +1,6 @@
 # Code0 usage
 
-DevTrack was built and reviewed with the Code0 VS Code extension. This document records the activities I ran through it: what I asked, what it returned, what I verified myself, and what changed as a result.
+DevTrack was reviewed with the Code0 VS Code extension. This document records the activities I ran through it: what I asked, what it returned, what I verified myself, and what changed as a result.
 
 Code0 produced the analysis. Every finding below was checked against the code or the running application before I acted on it, and the verification is recorded with each activity.
 
@@ -58,7 +58,7 @@ Then I confirmed it in the running app: signed in to the same account in two bro
 
 I fixed it. The user document now carries a `tokenVersion`, the JWT includes it as `tv`, and `requireAuth` rejects any token whose version no longer matches the user. `changePassword` increments the version before saving and re-signs the current session with the new one, so the device that changed the password stays signed in while every other session gets a 401 on its next request. Tokens issued before the change carry no `tv` and are treated as version 0, so nobody is logged out by the upgrade itself.
 
-Two tests were added: one that registers, changes the password and asserts the old token gets a 401 while the new one still works, and one that signs a token with no version claim and asserts it is still accepted. The backend suite is now 57 tests, all passing.
+Two tests were added: one that registers, changes the password and asserts the old token gets a 401 while the new one still works, and one that signs a token with no version claim and asserts it is still accepted. The backend suite went from 55 tests to 57 here, and is 59 with the two dashboard regression tests added in the final review, all passing.
 
 The other two findings were left alone. The duplicated owner field is deliberate, and the vague auth errors were not worth the churn before submission.
 
@@ -115,7 +115,7 @@ It read the services, the context providers, every page and the shared modals, t
 
 The suggested fix cannot work, and that is the most useful thing this run produced. It puts `bcrypt.compare` and a read of `user.password` inside a React component. `password` is declared `select: false` on the schema, so the browser can never receive it, and password hashing does not belong in the client at all. The fix belongs on the server, and after Activity 2 it was already there.
 
-The duplication is real and wider than reported. `TaskFormModal.jsx` and `ProjectFormModal.jsx` both contain the identical string "Use at least 2 characters", and the same email rule is inlined again in `Login.jsx` and `Settings.jsx`. The server already owns all of those rules in `validators/`, so the same rule now lives in three places: Zod, the modal and the page.
+The duplication is real and wider than reported. The string "Use at least 2 characters" appears in `TaskFormModal.jsx`, `ProjectFormModal.jsx`, `Register.jsx` and `Settings.jsx`, and the email pattern is inlined in `Login.jsx`, `Register.jsx` and `Settings.jsx`. The server already owns all of those rules in `validators/`, so the same rule now lives in several places: Zod, the two modals and three pages.
 
 Two of its points were wrong in a way worth recording. Raw network text cannot reach the screen, because the interceptor in `services/api.js` rewrites it into a readable sentence. The genuine problem is the opposite of what it described: `GlobalSearch.jsx` catches a failed request and renders "No matches", and the `listProjectOptions` handlers in `Tasks.jsx` and `Kanban.jsx` catch a failure and set an empty list. A dead API looks exactly like an empty page, which is worse than an ugly error. Its loading claim was also wrong: `AuthContext` does expose `loading`, `ProtectedRoute` shows a spinner while the session is unknown, and `Dashboard`, `Activity` and `TaskList` show skeletons while their data is in flight. That split is deliberate.
 
@@ -141,7 +141,7 @@ The suite does not apply as written. This project tests with Jest and Supertest 
 
 Several cases assume rules this application does not have. There is no rule preventing a project from being archived while tasks are open, no blocked transition from Done back to In Progress, and no Overdue column on the board. Those cases describe a generic task application, not this one, which is what a review produces when it is not tied to the code it is reviewing.
 
-The case that does matter is the one it repeats from the other two runs, that a password change must invalidate old tokens. That is implemented, and it is covered by the tests added in Activity 2, which is why the backend suite went from 55 to 57.
+The case that does matter is the one it repeats from the other two runs, that a password change must invalidate old tokens. That is implemented, and it is covered by the tests added in Activity 2.
 
 **Outcome**
 

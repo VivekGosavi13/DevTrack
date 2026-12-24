@@ -20,16 +20,41 @@ function toDateKey(date) {
   return `${d.getFullYear()}-${month}-${day}`;
 }
 
+/**
+ * `$dateToString` groups in UTC unless it is given a timezone, while the day
+ * keys above come from the server's local calendar. Bucketing both ways put a
+ * completion made just after local midnight into the previous bar (and made
+ * the chart test fail whenever the local date differed from the UTC date), so
+ * the aggregation is given the host's current offset instead.
+ */
+function localOffset(date = new Date()) {
+  const minutes = -date.getTimezoneOffset();
+  const sign = minutes >= 0 ? '+' : '-';
+  const absolute = Math.abs(minutes);
+  const hours = String(Math.floor(absolute / 60)).padStart(2, '0');
+  const mins = String(absolute % 60).padStart(2, '0');
+  return `${sign}${hours}:${mins}`;
+}
+
+/** Ids of the user's archived projects, which are left out of dashboard numbers. */
+function archivedProjectIds(owner) {
+  return Project.distinct('_id', { owner, status: 'Archived' });
+}
+
 /** The ten headline numbers, all computed from the database for this user. */
 async function getStats(userId) {
   const owner = new mongoose.Types.ObjectId(String(userId));
   const now = new Date();
   const inSevenDays = new Date(now.getTime() + 7 * DAY_MS);
 
+  const archived = await archivedProjectIds(owner);
+
   const [projectRows, taskRows] = await Promise.all([
     Project.aggregate([{ $match: { owner } }, { $group: { _id: '$status', count: { $sum: 1 } } }]),
     Task.aggregate([
-      { $match: { owner } },
+      // Archived projects and their tasks are excluded from every number, so
+      // the statistics never disagree with each other (0 projects, N tasks).
+      { $match: { owner, project: { $nin: archived } } },
       {
         $facet: {
           byStatus: [{ $group: { _id: '$status', count: { $sum: 1 } } }],
@@ -71,9 +96,15 @@ async function getCompletionChart(userId, days = 7) {
   const today = startOfDay(new Date());
   const from = new Date(today.getTime() - (days - 1) * DAY_MS);
 
+  const archived = await archivedProjectIds(owner);
   const rows = await Task.aggregate([
-    { $match: { owner, status: 'Done', completedAt: { $ne: null, $gte: from } } },
-    { $group: { _id: { $dateToString: { format: '%Y-%m-%d', date: '$completedAt' } }, count: { $sum: 1 } } },
+    { $match: { owner, project: { $nin: archived }, status: 'Done', completedAt: { $ne: null, $gte: from } } },
+    {
+      $group: {
+        _id: { $dateToString: { format: '%Y-%m-%d', date: '$completedAt', timezone: localOffset() } },
+        count: { $sum: 1 },
+      },
+    },
   ]);
 
   const counts = Object.fromEntries(rows.map((row) => [row._id, row.count]));
@@ -142,8 +173,10 @@ async function getUpcomingTasks(userId, limit = 5) {
   const owner = new mongoose.Types.ObjectId(String(userId));
   const now = new Date();
 
+  const archived = await archivedProjectIds(owner);
+
   const rows = await Task.aggregate([
-    { $match: { owner, status: { $ne: 'Done' }, dueDate: { $ne: null, $gte: now } } },
+    { $match: { owner, project: { $nin: archived }, status: { $ne: 'Done' }, dueDate: { $ne: null, $gte: now } } },
     { $sort: { dueDate: 1 } },
     { $limit: limit },
     { $lookup: { from: 'projects', localField: 'project', foreignField: '_id', as: 'projectDoc' } },

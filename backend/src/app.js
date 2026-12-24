@@ -14,7 +14,9 @@ const { apiLimiter } = require('./middleware/rateLimit');
 function createApp() {
   const app = express();
 
-  app.set('trust proxy', 1);
+  // Trust proxy headers only when the API really sits behind a proxy, otherwise
+  // a client can spoof X-Forwarded-For and slip past the rate limiters.
+  app.set('trust proxy', env.trustProxy);
   app.disable('x-powered-by');
 
   app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' } }));

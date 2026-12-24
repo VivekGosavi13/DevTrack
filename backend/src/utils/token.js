@@ -24,7 +24,7 @@ function cookieOptions() {
   return {
     httpOnly: true,
     secure: env.isProduction,
-    sameSite: env.isProduction ? 'none' : 'lax',
+    sameSite: env.cookieSameSite,
     path: '/',
     maxAge: 24 * 60 * 60 * 1000,
   };

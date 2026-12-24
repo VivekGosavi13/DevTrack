@@ -43,18 +43,18 @@ Responsibilities are kept apart deliberately: routes never touch models, control
 
 ## 4. Authentication flow
 
-1. `POST /api/auth/register` or `/login` validates input, hashes or compares the password with bcrypt, signs a JWT (`sub` = user id) and sets it as an HttpOnly cookie.
+1. `POST /api/auth/register` or `/login` validates input, hashes or compares the password with bcrypt, signs a JWT (`sub` = user id, `tv` = the user's current `tokenVersion`) and sets it as an HttpOnly cookie.
 2. The browser stores the cookie automatically; JavaScript cannot read it.
 3. On boot, `AuthContext` calls `GET /api/auth/me`. A 401 means "signed out" and is treated as a normal state, not an error.
 4. `requireAuth` reads the cookie (or `Authorization: Bearer`), verifies the signature and expiry, loads the user, and attaches `req.user`.
 5. `POST /api/auth/logout` clears the cookie. `POST /api/auth/change-password` re-signs the token after a successful change.
 6. Expired or tampered tokens return 401 with a readable message; the frontend drops the session on any 401 from a non-probe request.
 
-Cookie flags: `httpOnly: true`, `sameSite: 'lax'` in development, `secure: true` and `sameSite: 'none'` in production (required for cross-site cookies behind HTTPS), `path: '/'`, 24 h max age. JWT lifetime is `JWT_EXPIRES_IN` (default `1d`).
+Cookie flags: `httpOnly: true`, `secure: true` in production, `sameSite` from `COOKIE_SAME_SITE` (`lax` by default; `none` only when the frontend is served from another site over HTTPS), `path: '/'`, 24 h max age. JWT lifetime is `JWT_EXPIRES_IN` (default `1d`). `TRUST_PROXY` is unset by default so a client cannot choose its own address through `X-Forwarded-For`; set it to the number of proxies in front of the API when there are any.
 
 ## 5. Request lifecycle (example: PATCH /api/tasks/:id/status)
 
-1. `apiRateLimiter` allows the request.
+1. `apiLimiter` allows the request.
 2. `requireAuth` verifies the cookie and loads the user.
 3. `validate({ params, body })` parses the id and the status against Zod, replacing `req.params`/`req.body` with the parsed values.
 4. `task.controller.updateTaskStatus` calls `task.service.updateTaskStatus(userId, id, status)`.
@@ -100,4 +100,5 @@ User 1---* Activity (entityId references a project or task)
 
 - All responses are JSON with a `success` flag; list endpoints add `meta` with `page`, `limit`, `total`, `totalPages`, `hasNextPage`, `hasPrevPage`.
 - Dates cross the wire as ISO strings and are formatted in the browser.
+- The completion chart buckets by the server's local calendar day: `$dateToString` is given the host's current UTC offset so it agrees with the zero-filled day keys, and archived projects' tasks are left out of it.
 - Filtering, searching, sorting and pagination are performed in MongoDB, never by downloading everything and filtering in React.

@@ -63,7 +63,7 @@ Query: `search`, `status` (Planning | Active | On Hold | Completed | Archived), 
 Archived projects are excluded unless `status=Archived` or `includeArchived=true`.
 
 ### GET /api/projects/options
-Lightweight list for selectors: `[{ id, name, color, status }]`, archived excluded.
+Lightweight list for selectors, archived excluded: `200` with `data.projects` as `[{ id, name, color, status }]`.
 
 ### GET /api/projects/:id
 `200` with the project plus `counts: { pending, inProgress, inReview, overdue }`. `404` if missing or not yours, `400` invalid id.
@@ -102,10 +102,10 @@ Body: `{ "status": "In Review" }`. Used by the Kanban board. Records `task.compl
 ## Dashboard
 
 ### GET /api/dashboard/stats
-`200` with `data.stats`: `totalProjects`, `activeProjects`, `completedProjects`, `totalTasks`, `pendingTasks`, `inProgressTasks`, `reviewTasks`, `completedTasks`, `overdueTasks`, `upcomingDeadlines` (next 7 days). Archived projects are excluded from project counts.
+`200` with `data.stats`: `totalProjects`, `activeProjects`, `completedProjects`, `totalTasks`, `pendingTasks`, `inProgressTasks`, `reviewTasks`, `completedTasks`, `overdueTasks`, `upcomingDeadlines` (next 7 days). Archived projects and their tasks are excluded from every number, so the counts stay consistent with each other.
 
 ### GET /api/dashboard/chart
-`200` with `data.chart`: seven entries `{ date, label, completed }`, zero-filled for days with no completions. Optional `days` (7-30).
+`200` with `data.chart`: seven entries `{ date, label, completed }`, zero-filled for days with no completions. Optional `days` (7-30). Days are the server's local calendar days, so a task completed just after midnight counts on that day.
 
 ### GET /api/dashboard/project-progress
 `200` with `data.items` (`id`, `name`, `color`, `status`, `progress`, `taskCount`, `completedTaskCount`) and `data.total`.
