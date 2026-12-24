@@ -18,10 +18,9 @@ const COOKIE_SAME_SITE_VALUES = ['lax', 'strict', 'none'];
 function parseTrustProxy(value) {
   if (value === undefined || value === '') return false;
   const normalised = String(value).trim().toLowerCase();
-  if (normalised === 'false') return false;
-  if (normalised === 'true') return true;
-  const hops = Number.parseInt(normalised, 10);
-  return Number.isInteger(hops) && hops > 0 ? hops : false;
+  if (normalised === 'false' || normalised === '0') return false;
+  if (normalised === 'true') return 1;
+  return /^\d+$/.test(normalised) && Number(normalised) > 0 ? Number(normalised) : false;
 }
 
 const env = {
@@ -69,7 +68,7 @@ function validateEnv() {
     problems.push('COOKIE_SAME_SITE=none requires NODE_ENV=production, because the cookie is only marked Secure there');
   }
   const rawTrustProxy = String(process.env.TRUST_PROXY ?? '').trim().toLowerCase();
-  if (rawTrustProxy && rawTrustProxy !== 'false' && env.trustProxy === false) {
+  if (rawTrustProxy && !['false', '0', 'true'].includes(rawTrustProxy) && env.trustProxy === false) {
     problems.push('TRUST_PROXY must be false, true, or the number of proxies in front of the API');
   }
 
